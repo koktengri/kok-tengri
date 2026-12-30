@@ -370,7 +370,7 @@ input,select,textarea{font:inherit;color:inherit}
 :root{--cip-ust:#E5E5E5;--mavi-bas:#094CB1}
 html[data-theme=dark]{--cip-ust:#404041;--mavi-bas:#2F74DB}
 html{scroll-padding-top:76px}
-.ust-ic>.logo img{width:32px;height:32px}
+.logo .amblem{width:auto;height:30px;flex:none}
 .atla{position:fixed;left:16px;top:-60px;z-index:99;padding:10px 16px;border-radius:12px;background:var(--accent);color:#fff}.atla:focus{top:10px}
 .ust .sagu .idug{width:36px;height:36px}.ust .sagu .idug svg{width:21px;height:21px}
 .ust .sagu .giris-d,.ust .sagu .yaz{height:36px;padding:0 15px;gap:7px;font:500 14px/20px var(--font)}

@@ -1,0 +1,1 @@
+<svg class="amblem" viewBox="108 92 302 328" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="58" stroke-linecap="round"><path d="M148 124V388"/><path d="M282 124A150 150 0 0 0 282 388"/><path d="M148 256H202"/></g><circle cx="352" cy="256" r="46" fill="currentColor"/></svg>

@@ -19,9 +19,9 @@
             document.querySelector('meta[name=theme-color]').content = theme === 'dark' ? '#26282B' : '#F7F7F7';
         })();
     </script>
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
-    <link rel="icon" href="{{ asset('logo.svg') }}" type="image/svg+xml">
-    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}">
+    <link rel="icon" href="{{ asset('favicon.ico') }}?v=2" sizes="32x32">
+    <link rel="icon" href="{{ asset('logo.svg') }}?v=2" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="{{ asset('apple-touch-icon.png') }}?v=2">
     <link rel="preload" href="{{ asset('fonts/Roboto.woff2') }}" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="{{ asset('css/koktengri.css') }}?v={{ filemtime(public_path('css/koktengri.css')) }}">
     <script src="{{ asset('js/koktengri.js') }}?v={{ filemtime(public_path('js/koktengri.js')) }}" defer></script>
@@ -29,7 +29,7 @@
 <body>
 <a class="atla" href="#icerik">İçeriğe atla</a>
 <header class="ust"><div class="ust-ic">
-    <a class="logo" href="{{ route('home') }}" aria-label="Kök Tengri ana sayfa"><img src="{{ asset('logo.svg') }}" width="32" height="32" alt="">kök tengri</a>
+    <a class="logo" href="{{ route('home') }}" aria-label="Kök Tengri ana sayfa">@include('partials.logo')kök tengri</a>
     <div class="ust-orta">@unless (request()->routeIs('home'))<a class="r6-header-back geri-d" href="{{ route('home') }}" data-geri aria-label="Geri"><x-simge name="chevron-left" /></a>@endunless</div>
     <div class="sagu">
         <button type="button" class="idug" data-ara aria-label="Ara"><x-simge name="search" /></button>
