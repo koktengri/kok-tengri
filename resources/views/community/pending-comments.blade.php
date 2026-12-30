@@ -1,4 +1,14 @@
-<!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Yorum moderasyonu · Kök Tengri</title><script src="https://cdn.tailwindcss.com"></script><link rel="stylesheet" href="{{ asset('css/repost-theme.css') }}">
-</head>
-<body class="kt-repost" class="bg-slate-50 text-slate-900"><main class="mx-auto max-w-4xl px-4 py-8"><a href="/" class="font-semibold text-blue-700">← Akışa dön</a><h1 class="mt-5 text-3xl font-bold">Bekleyen yorumlar</h1>@if(session('status'))<p class="mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-green-800">{{ session('status') }}</p>@endif<div class="mt-6 space-y-4">@forelse($comments as $comment)<article class="rounded-xl border bg-white p-5"><p class="text-sm text-slate-500">{{ $comment->author->name }} · <a class="text-blue-700 underline" href="{{ route('posts.show', $comment->post) }}">{{ $comment->post->title }}</a> · {{ $comment->created_at->format('d.m.Y H:i') }}</p><p class="mt-3 whitespace-pre-wrap leading-7">{{ $comment->body }}</p><div class="mt-4 flex gap-2">@foreach(['visible' => 'Onayla', 'rejected' => 'Reddet'] as $status => $label)<form method="post" action="{{ route('community.admin.comments.moderate', $comment) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="{{ $status }}"><button class="rounded-lg border px-3 py-2 hover:bg-slate-100">{{ $label }}</button></form>@endforeach</div></article>@empty<div class="rounded-xl border border-dashed bg-white p-8 text-center text-slate-600">Bekleyen yorum yok.</div>@endforelse</div><div class="mt-5">{{ $comments->links() }}</div></main></body></html>
+@extends('layouts.app')
+@section('title', 'Yorum moderasyonu')
+@section('fab-yok', '1')
+
+@section('content')
+<div class="kart bas-k"><span class="ikon-k"><x-simge name="shield" /></span><div class="bk-ic"><h1>Yorum moderasyonu</h1><p>{{ $comments->total() }} yorum bekliyor</p></div></div>
+@forelse ($comments as $comment)
+    <article class="kart yorumlar"><div class="yorum" style="padding:0"><x-avatar :user="$comment->author" class="b36" /><div class="g"><b>{{ $comment->author->name }}</b><time datetime="{{ $comment->created_at->toIso8601String() }}">{{ $comment->created_at->locale('tr')->diffForHumans() }} · <a href="{{ route('posts.show', $comment->post) }}" style="color:var(--accent)">{{ $comment->post->title }}</a></time></div><p>{{ $comment->body }}</p>
+    <div class="dug-sira">@foreach (['visible' => ['Onayla', 'mavi', 'check'], 'rejected' => ['Reddet', 'gri', 'x']] as $status => [$label, $style, $icon])<form method="post" action="{{ route('community.admin.comments.moderate', $comment) }}">@csrf @method('PATCH')<input type="hidden" name="status" value="{{ $status }}"><button class="{{ $style }}"><x-simge :name="$icon" />{{ $label }}</button></form>@endforeach</div></div></article>
+@empty
+    <x-empty icon="shield" title="Bekleyen yorum yok">Yeni yorumlar onay için burada görünür.</x-empty>
+@endforelse
+{{ $comments->links() }}
+@endsection

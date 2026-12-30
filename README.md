@@ -2,7 +2,7 @@
 
 Tarih, kültür, teknoloji ve gündem üzerine topluluk sitesi: [koktengri.org](https://koktengri.org)
 
-Laravel 13, Filament 5, Blade ve Tailwind (CDN) ile yazılmıştır. PHP 8.3 veya üstü gerekir.
+Laravel 13, Filament 5, Blade ve sade CSS ile yazılmıştır. Arayüz `resources/views/layouts/app.blade.php` ve `public/css/koktengri.css` dosyalarındadır. PHP 8.3 veya üstü gerekir.
 
 ## Kurulum
 

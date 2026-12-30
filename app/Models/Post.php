@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Post extends Model
 {
@@ -23,6 +24,21 @@ class Post extends Model
     {
         $query->where('status', 'published')
             ->where(fn (Builder $query) => $query->whereNull('published_at')->orWhere('published_at', '<=', now()));
+    }
+
+    /** Gönderi kartının ihtiyaç duyduğu ilişkiler, sayılar ve bakan üyenin durumu. */
+    public function scopeForFeed(Builder $query, ?User $viewer): void
+    {
+        $query->with([
+            'author' => fn ($author) => $viewer ? $author->withFollowState($viewer) : $author,
+            'category',
+            'tags',
+        ])->withCount(['comments' => fn (Builder $comments) => $comments->where('status', 'visible'), 'reactions']);
+
+        if ($viewer) {
+            $query->withExists(['bookmarks as is_bookmarked' => fn (Builder $bookmarks) => $bookmarks->where('user_id', $viewer->id)])
+                ->withMax(['reactions as my_reaction' => fn (Builder $reactions) => $reactions->where('user_id', $viewer->id)], 'reaction');
+        }
     }
 
     public function isPublished(): bool
@@ -53,7 +69,7 @@ class Post extends Model
             return $this->body;
         }
 
-        $text = preg_replace('/<(br|\/p|\/h[1-6]|\/li|\/blockquote)\b[^>]*>/i', ' ', $this->body);
+        $text = preg_replace('/<(br|\/p|\/h[1-6]|\/li|\/blockquote)\b[^>]*>/i', ' ', Str::sanitizeHtml($this->body));
 
         return trim(html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5));
     }

@@ -7,6 +7,7 @@ use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -60,6 +61,17 @@ class User extends Authenticatable implements FilamentUser
     public function canAccessPanel(Panel $panel): bool
     {
         return $this->hasRole('admin', 'editor');
+    }
+
+    /** Bakan üyenin bu üyeyi takip edip etmediğini is_followed olarak ekler. */
+    public function scopeWithFollowState(Builder $query, User $viewer): void
+    {
+        $query->withExists(['followers as is_followed' => fn (Builder $followers) => $followers->where('user_follows.follower_id', $viewer->id)]);
+    }
+
+    public function roleLabel(): string
+    {
+        return ['author' => 'Yazar', 'editor' => 'Editör', 'admin' => 'Yönetici'][$this->role] ?? 'Üye';
     }
 
     public function hasRole(string ...$roles): bool

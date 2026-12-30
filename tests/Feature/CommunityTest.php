@@ -138,6 +138,40 @@ class CommunityTest extends TestCase
         $this->assertSame('<p>Biçimli içerik</p>', $post->refresh()->body);
     }
 
+    public function test_feed_shows_the_viewers_own_state(): void
+    {
+        $post = $this->makePost();
+        $this->actingAs($viewer = $this->user());
+        $this->post("/posts/{$post->id}/reaction", ['reaction' => 'love']);
+        $this->post("/posts/{$post->id}/bookmark");
+        $this->post("/members/{$post->user_id}/follow");
+
+        $seen = Post::query()->forFeed($viewer)->first();
+        $this->assertSame('love', $seen->my_reaction);
+        $this->assertTrue((bool) $seen->is_bookmarked);
+        $this->assertTrue((bool) $seen->author->is_followed);
+
+        $other = Post::query()->forFeed($this->user())->first();
+        $this->assertNull($other->my_reaction);
+        $this->assertFalse((bool) $other->is_bookmarked || (bool) $other->author->is_followed);
+
+        foreach (['/', '/bookmarks', "/members/{$post->user_id}?tab=followers", "/members/{$viewer->id}?tab=following"] as $url) {
+            $this->get($url)->assertOk()->assertSee('Takiptesin');
+        }
+        $this->get('/olmayan-sayfa')->assertNotFound()->assertSee('Sayfa bulunamadı');
+    }
+
+    public function test_staff_pages_open(): void
+    {
+        $post = $this->makePost();
+        $post->comments()->create(['user_id' => $post->user_id, 'body' => 'Bekleyen yorum', 'status' => 'pending']);
+        $this->actingAs($this->user('admin'));
+
+        $this->get('/admin/community/comments/pending')->assertOk()->assertSee('Bekleyen yorum');
+        $this->get('/admin/community/members')->assertOk()->assertSee($post->author->email);
+        $this->get('/posts/create')->assertOk();
+    }
+
     public function test_password_reset(): void
     {
         Notification::fake();

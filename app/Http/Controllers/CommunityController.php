@@ -18,11 +18,7 @@ class CommunityController extends Controller
     public function index(Request $request): View
     {
         $query = Post::query()
-            ->with(['author', 'category', 'tags'])
-            ->withCount([
-                'comments' => fn ($query) => $query->where('status', 'visible'),
-                'reactions',
-            ])
+            ->forFeed($request->user())
             ->published();
 
         if ($request->filled('q')) {
@@ -46,33 +42,37 @@ class CommunityController extends Controller
         }
 
         $posts = $query->paginate(12)->withQueryString();
-        $categories = Category::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get();
-        $popularTags = Tag::query()->withCount(['posts' => fn ($query) => $query->published()])->orderByDesc('posts_count')->orderBy('name')->take(8)->get();
+        $activeCategory = $request->filled('category') ? Category::where('slug', $request->query('category'))->first() : null;
         $memberCount = User::query()->count();
         $publishedCount = Post::query()->published()->count();
 
-        return view('community.index', compact('posts', 'categories', 'popularTags', 'memberCount', 'publishedCount'));
+        return view('community.index', compact('posts', 'activeCategory', 'memberCount', 'publishedCount'));
     }
 
     public function directory(Request $request): View
     {
-        $members = User::query()->withCount(['followers', 'following', 'posts'])
+        $members = User::query()->withCount(['followers', 'posts' => fn ($query) => $query->published()])
+            ->when($request->user(), fn ($query, User $viewer) => $query->withFollowState($viewer))
             ->when($request->filled('q'), fn ($query) => $query->where('name', 'like', '%'.trim((string) $request->query('q')).'%'))
             ->latest('id')->paginate(24)->withQueryString();
+
         return view('community.member-directory', compact('members'));
     }
 
-    public function profile(User $user): View
+    public function profile(Request $request, User $user): View
     {
-        $user->loadCount(['followers', 'following']);
-        $posts = $user->posts()->with(['author', 'category', 'tags'])
-            ->withCount(['comments' => fn ($query) => $query->where('status', 'visible'), 'reactions'])
-            ->published()
-            ->latest('published_at')->paginate(10);
-        $isFollowing = auth()->check() && auth()->id() !== $user->id ? auth()->user()->following()->whereKey($user->id)->exists() : false;
-        $followers = $user->followers()->latest('user_follows.created_at')->take(8)->get();
-        $following = $user->following()->latest('user_follows.created_at')->take(8)->get();
-        return view('community.profile', compact('user', 'posts', 'isFollowing', 'followers', 'following'));
+        $user->loadCount(['followers', 'following', 'posts' => fn ($query) => $query->published()]);
+        $isFollowing = (bool) $request->user()?->following()->whereKey($user->id)->exists();
+        $tab = in_array($request->query('tab'), ['followers', 'following'], true) ? $request->query('tab') : 'posts';
+
+        $items = $tab === 'posts'
+            ? $user->posts()->forFeed($request->user())->published()->latest('published_at')->paginate(10)
+            : $user->{$tab}()
+                ->when($request->user(), fn ($query, User $viewer) => $query->withFollowState($viewer))
+                ->latest('user_follows.created_at')->paginate(30);
+        $items->withQueryString();
+
+        return view('community.profile', compact('user', 'isFollowing', 'tab', 'items'));
     }
 
     public function toggleFollow(Request $request, User $user): RedirectResponse
@@ -89,14 +89,18 @@ class CommunityController extends Controller
             ->withCount(['children'])
             ->withCount(['posts' => fn ($query) => $query->published()])
             ->orderBy('sort_order')->orderBy('name')->paginate(24);
-        return view('community.categories', compact('categories'));
+        $tags = Tag::query()
+            ->withCount(['posts' => fn ($query) => $query->published()])
+            ->whereHas('posts', fn ($query) => $query->published())
+            ->orderByDesc('posts_count')->orderBy('name')->take(12)->get();
+
+        return view('community.categories', compact('categories', 'tags'));
     }
 
     public function category(Category $category): View
     {
         abort_unless($category->is_active, 404);
-        $posts = Post::query()->with(['author', 'category', 'tags'])
-            ->withCount(['comments' => fn ($query) => $query->where('status', 'visible'), 'reactions'])
+        $posts = Post::query()->forFeed(auth()->user())
             ->published()->where('category_id', $category->id)
             ->latest('published_at')->paginate(12);
         return view('community.category', compact('category', 'posts'));
@@ -113,8 +117,7 @@ class CommunityController extends Controller
 
     public function tag(Tag $tag): View
     {
-        $posts = $tag->posts()->with(['author', 'category', 'tags'])
-            ->withCount(['comments' => fn ($query) => $query->where('status', 'visible'), 'reactions'])
+        $posts = $tag->posts()->forFeed(auth()->user())
             ->published()
             ->latest('published_at')->paginate(12);
         return view('community.tag', compact('tag', 'posts'));
@@ -125,10 +128,11 @@ class CommunityController extends Controller
         abort_unless($post->isPublished() || $post->canBeManagedBy(auth()->user()), 404);
 
         $post->increment('views_count');
-        $post->load(['author', 'category', 'tags']);
+        $post = Post::query()->forFeed(auth()->user())->findOrFail($post->id);
+        $reactionCounts = $post->reactions()->toBase()->selectRaw('reaction, count(*) as total')->groupBy('reaction')->pluck('total', 'reaction');
         $comments = $post->comments()->where('status', 'visible')->with('author')->latest()->get();
 
-        return view('community.show', compact('post', 'comments'));
+        return view('community.show', compact('post', 'comments', 'reactionCounts'));
     }
 
     public function create(): View
@@ -239,7 +243,7 @@ class CommunityController extends Controller
 
     public function bookmarks(): View
     {
-        $bookmarks = auth()->user()->bookmarks()->whereHas('post', fn ($query) => $query->published())->with('post.author')->latest()->paginate(20);
+        $bookmarks = auth()->user()->bookmarks()->whereHas('post', fn ($query) => $query->published())->with(['post' => fn ($query) => $query->forFeed(auth()->user())])->latest()->paginate(20);
         return view('community.bookmarks', compact('bookmarks'));
     }
 

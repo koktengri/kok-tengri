@@ -1,27 +1,45 @@
-<!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ $post->title }} · Kök Tengri</title><script src="https://cdn.tailwindcss.com"></script>    <link rel="stylesheet" href="{{ asset('css/repost-theme.css') }}">
-</head>
-<body class="kt-repost" class="kt-repost" class="min-h-screen bg-[#f6f7f9] text-slate-900 antialiased"><header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur"><div class="mx-auto flex h-14 max-w-3xl items-center justify-between px-4"><a href="{{ route('home') }}" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-xl" aria-label="Akışa dön">←</a><span class="text-sm font-bold">Gönderi</span><a href="{{ $post->category ? route('categories.show', $post->category) : route('categories.index') }}" class="rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700">Konuyu takip et +</a></div></header><main class="mx-auto max-w-3xl px-3 pb-24 pt-4 sm:px-4 sm:py-8"><a href="{{ route('home') }}" class="hidden font-semibold text-blue-700 sm:inline-flex">← Akışa dön</a>
-@if(session('status'))<div class="mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-green-800">{{ session('status') }}</div>@endif
-<article class="mt-3 rounded-2xl border border-slate-200 bg-white p-5 sm:mt-5 sm:p-8"><div class="flex items-center gap-3"><span class="flex h-10 w-10 items-center justify-center rounded-full bg-[#e8edf6] font-bold text-[#234e8a]">{{ mb_strtoupper(mb_substr($post->author->name, 0, 1)) }}</span><div class="min-w-0 flex-1"><a href="{{ route('members.show', $post->author) }}" class="text-sm font-bold hover:text-[#234e8a]">{{ $post->author->name }}</a><p class="mt-0.5 text-xs text-slate-500">{{ $post->created_at->format('d.m.Y H:i') }} · {{ number_format($post->views_count) }} görüntülenme</p></div><button type="button" onclick="navigator.share ? navigator.share({title: @js($post->title), url: window.location.href}) : navigator.clipboard.writeText(window.location.href)" class="flex h-9 w-9 items-center justify-center rounded-full bg-slate-50 text-lg" aria-label="Paylaş">↗</button></div><h1 class="mt-5 text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl">{{ $post->title }}</h1>@if($post->excerpt)<p class="mt-4 text-lg text-slate-600">{{ $post->excerpt }}</p>@endif
-@if($post->tags->isNotEmpty())<div class="mt-4 flex flex-wrap gap-2">@foreach($post->tags as $tag)<span class="rounded-full bg-slate-100 px-3 py-1 text-sm">#{{ $tag->name }}</span>@endforeach</div>@endif
-@if($post->isHtml())<div class="mt-6 break-words text-[15px] leading-7 text-slate-700 sm:text-base sm:leading-8 [&_p]:mb-4 [&_h1]:mb-3 [&_h1]:text-2xl [&_h1]:font-bold [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-bold [&_h3]:mb-2 [&_h3]:text-lg [&_h3]:font-bold [&_ul]:mb-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:mb-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_li>p]:mb-0 [&_blockquote]:border-l-4 [&_blockquote]:pl-4 [&_a]:text-blue-700 [&_a]:underline [&_pre]:overflow-x-auto">{!! $post->renderedBody() !!}</div>
-@else<div class="mt-6 whitespace-pre-wrap break-words text-[15px] leading-7 text-slate-700 sm:text-base sm:leading-8">{{ $post->body }}</div>@endif
-<div class="mt-6 flex flex-wrap gap-2 border-t border-slate-100 pt-4">@auth
-<form method="post" action="{{ route('posts.react', $post) }}">@csrf<input type="hidden" name="reaction" value="like"><button class="rounded-lg border px-3 py-2 hover:bg-slate-100">👍 Beğen ({{ $post->reactions()->count() }})</button></form>
-<form method="post" action="{{ route('posts.react', $post) }}">@csrf<input type="hidden" name="reaction" value="love"><button class="rounded-lg border px-3 py-2 hover:bg-slate-100">❤️ Sev</button></form>
-<form method="post" action="{{ route('posts.react', $post) }}">@csrf<input type="hidden" name="reaction" value="insightful"><button class="rounded-lg border px-3 py-2 hover:bg-slate-100">💡 Faydalı</button></form>
-<form method="post" action="{{ route('posts.bookmark', $post) }}">@csrf<button class="rounded-lg border px-3 py-2 hover:bg-slate-100">🔖 Kaydet</button></form>
-@if($post->canBeManagedBy(auth()->user()))<a href="{{ route('posts.edit', $post) }}" class="rounded-lg border px-3 py-2 hover:bg-slate-100">Düzenle</a>
-<form method="post" action="{{ route('posts.destroy', $post) }}" onsubmit="return confirm('Gönderi, yorumlarıyla birlikte kalıcı olarak silinecek. Emin misin?')">@csrf @method('DELETE')<button class="rounded-lg border px-3 py-2 hover:bg-slate-100">Sil</button></form>@endif
-@else<a href="{{ route('login') }}" class="rounded-lg border px-3 py-2">Etkileşim için giriş yap</a>@endauth</div>
+@extends('layouts.app')
+@section('title', $post->title)
+@section('description', $post->excerpt ?: \Illuminate\Support\Str::limit($post->plainBody(), 155))
+@section('fab-yok', '1')
+
+@section('content')
+<article class="kart makale" id="post-{{ $post->id }}">
+    @include('partials.post-head')
+    <h1>{{ $post->title }}</h1>
+    @unless ($post->isPublished())<p class="giris"><span class="cip-d">Yayında değil</span></p>@endunless
+    @if ($post->excerpt)<p class="giris">{{ $post->excerpt }}</p>@endif
+    @if ($post->isHtml())
+        <div class="metin">{!! $post->renderedBody() !!}</div>
+    @else
+        <div class="metin duz">{{ $post->body }}</div>
+    @endif
+    @if ($post->tags->isNotEmpty())<div class="etiketler">@foreach ($post->tags as $tag)<a href="{{ route('tags.show', $tag) }}">#{{ $tag->name }}</a>@endforeach</div>@endif
+    @if ($post->isPublished())
+        <div class="tepkiler">@foreach (['like' => ['👍', 'Beğen'], 'love' => ['❤️', 'Sev'], 'insightful' => ['💡', 'Faydalı'], 'celebrate' => ['🎉', 'Kutla']] as $reaction => [$emoji, $label])
+            @auth
+                <form class="tepki" method="post" action="{{ route('posts.react', $post) }}" data-yenile="post-{{ $post->id }}">@csrf<input type="hidden" name="reaction" value="{{ $reaction }}"><button @class(['secili' => $post->my_reaction === $reaction]) aria-pressed="{{ $post->my_reaction === $reaction ? 'true' : 'false' }}" title="{{ $label }}" aria-label="{{ $label }}, {{ $reactionCounts[$reaction] ?? 0 }}">{{ $emoji }}<span>{{ $reactionCounts[$reaction] ?? 0 }}</span></button></form>
+            @else
+                <span class="tepki"><a href="{{ route('login') }}" title="{{ $label }}" aria-label="{{ $label }}, {{ $reactionCounts[$reaction] ?? 0 }}, tepki vermek için giriş yap">{{ $emoji }}<span>{{ $reactionCounts[$reaction] ?? 0 }}</span></a></span>
+            @endauth
+        @endforeach</div>
+        @include('partials.post-actions', ['heart' => false])
+    @endif
 </article>
-<section id="comments" class="mt-4 rounded-2xl border border-slate-200 bg-white p-5 sm:mt-6 sm:p-8"><h2 class="text-lg font-bold">Yorumlar ({{ $comments->count() }})</h2>@auth<form method="post" action="{{ route('comments.store', $post) }}" class="mt-4">@csrf<textarea name="body" required minlength="2" maxlength="3000" rows="3" placeholder="Yorumunu yaz..." class="w-full rounded-lg border px-3 py-3"></textarea><button class="mt-2 rounded-lg bg-blue-700 px-4 py-2 font-semibold text-white">Yorum gönder</button><p class="mt-2 text-xs text-slate-500">Üye yorumları moderasyon onayına alınabilir.</p></form>@else<p class="mt-3 text-slate-600"><a href="{{ route('login') }}" class="text-blue-700 underline">Giriş yap</a> ve sohbete katıl.</p>@endauth
-<div class="mt-6 space-y-4">@forelse($comments as $comment)<div class="border-t pt-4"><div class="text-sm font-semibold">{{ $comment->author->name }} <span class="font-normal text-slate-500">· {{ $comment->created_at->format('d.m.Y H:i') }}</span></div><p class="mt-2 whitespace-pre-wrap leading-7">{{ $comment->body }}</p></div>@empty<p class="border-t pt-4 text-slate-500">Henüz yorum yok. İlk yorumu sen yaz.</p>@endforelse</div></section></main>
-<div class="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 pb-[max(.65rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur sm:hidden"><div class="mx-auto flex max-w-3xl items-center gap-3">
+@if ($post->isPublished())
+<section class="kart yorumlar" id="comments">
+    <h3>Yorumlar <span class="say-y">{{ $comments->count() }}</span></h3>
     @auth
-    <form method="post" action="{{ route('posts.react', $post) }}">@csrf<input type="hidden" name="reaction" value="like"><button class="flex h-10 items-center gap-1.5 rounded-full bg-slate-100 px-3 text-sm font-semibold">♡ {{ $post->reactions()->count() }}</button></form>
-    @else<a href="{{ route('login') }}" class="flex h-10 items-center gap-1.5 rounded-full bg-slate-100 px-3 text-sm font-semibold">♡ Beğen</a>@endauth
-    <a href="#comments" class="flex h-10 flex-1 items-center justify-between rounded-full bg-slate-100 px-4 text-sm text-slate-500"><span>Yorum yaz...</span><span class="text-lg">➤</span></a>
-</div></div>
-</body></html>
+        <form method="post" action="{{ route('comments.store', $post) }}">@csrf<div class="yorum-alan"><textarea name="body" rows="1" required minlength="2" maxlength="3000" placeholder="Yorum yaz…" aria-label="Yorumun">{{ old('body') }}</textarea><button aria-label="Yorumu gönder"><x-simge name="send" /></button></div></form>
+        @unless (auth()->user()->hasRole('admin', 'editor'))<p class="alan ipucu" style="margin-top:8px">Yorumun onaydan sonra yayımlanır.</p>@endunless
+    @else
+        <a class="yorum-alan" href="{{ route('login') }}">Yorum yazmak için giriş yap</a>
+    @endauth
+    @forelse ($comments as $comment)
+        <article class="yorum"><a href="{{ route('members.show', $comment->author) }}" tabindex="-1" aria-hidden="true"><x-avatar :user="$comment->author" class="b36" /></a><div class="g"><b><a href="{{ route('members.show', $comment->author) }}">{{ $comment->author->name }}</a></b><time datetime="{{ $comment->created_at->toIso8601String() }}">{{ $comment->created_at->locale('tr')->diffForHumans() }}</time></div><p>{{ $comment->body }}</p></article>
+    @empty
+        <div class="bos"><x-simge name="message-square" /><b>Henüz yorum yok</b><p>İlk yorumu sen yaz.</p></div>
+    @endforelse
+</section>
+@endif
+@endsection
