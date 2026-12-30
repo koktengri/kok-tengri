@@ -171,7 +171,7 @@
                             @if($post->excerpt)
                                 <p class="mt-2 line-clamp-3 text-sm leading-6 text-slate-600">{{ $post->excerpt }}</p>
                             @else
-                                <p class="mt-2 line-clamp-3 text-sm leading-6 text-slate-600">{{ \Illuminate\Support\Str::limit(strip_tags($post->body), 260) }}</p>
+                                <p class="mt-2 line-clamp-3 text-sm leading-6 text-slate-600">{{ \Illuminate\Support\Str::limit($post->plainBody(), 260) }}</p>
                             @endif
                             @if($post->tags->isNotEmpty())
                                 <div class="mt-3 flex flex-wrap gap-2">@foreach($post->tags as $tag)<a href="{{ route('home', ['q' => $tag->name]) }}" class="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-600 hover:bg-slate-200">#{{ $tag->name }}</a>@endforeach</div>
@@ -226,7 +226,7 @@
             @endif
 
             <section class="px-1 text-xs leading-6 text-slate-400">
-                <div class="flex flex-wrap gap-x-3 gap-y-1"><a href="#" class="hover:text-slate-600">Hakkında</a><a href="#" class="hover:text-slate-600">Kurallar</a><a href="#" class="hover:text-slate-600">Gizlilik</a></div>
+                <div class="flex flex-wrap gap-x-3 gap-y-1"><a href="{{ route('pages.about') }}" class="hover:text-slate-600">Hakkında</a><a href="{{ route('pages.rules') }}" class="hover:text-slate-600">Kurallar</a><a href="{{ route('pages.privacy') }}" class="hover:text-slate-600">Gizlilik</a></div>
                 <p class="mt-2">© {{ date('Y') }} Kök Tengri</p>
             </section>
         </aside>

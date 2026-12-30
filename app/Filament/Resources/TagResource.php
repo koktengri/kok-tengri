@@ -33,7 +33,8 @@ class TagResource extends Resource
             TextInput::make('name')
                 ->label('Etiket adı')
                 ->required()
-                ->maxLength(100)
+                ->maxLength(80)
+                ->unique(ignoreRecord: true)
                 ->live(onBlur: true)
                 ->afterStateUpdated(function (?string $state, callable $set, string $operation): void {
                     if ($operation === 'create' && filled($state)) {
@@ -43,7 +44,7 @@ class TagResource extends Resource
             TextInput::make('slug')
                 ->label('URL kısa adı')
                 ->required()
-                ->maxLength(120)
+                ->maxLength(100)
                 ->unique(ignoreRecord: true),
         ])->columns(2);
     }

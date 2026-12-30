@@ -23,8 +23,7 @@ class CommunityController extends Controller
                 'comments' => fn ($query) => $query->where('status', 'visible'),
                 'reactions',
             ])
-            ->where('status', 'published')
-            ->where(fn ($query) => $query->whereNull('published_at')->orWhere('published_at', '<=', now()));
+            ->published();
 
         if ($request->filled('q')) {
             $term = trim((string) $request->query('q'));
@@ -48,9 +47,9 @@ class CommunityController extends Controller
 
         $posts = $query->paginate(12)->withQueryString();
         $categories = Category::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get();
-        $popularTags = Tag::query()->withCount(['posts' => fn ($query) => $query->where('status', 'published')])->orderByDesc('posts_count')->orderBy('name')->take(8)->get();
+        $popularTags = Tag::query()->withCount(['posts' => fn ($query) => $query->published()])->orderByDesc('posts_count')->orderBy('name')->take(8)->get();
         $memberCount = User::query()->count();
-        $publishedCount = Post::query()->where('status', 'published')->count();
+        $publishedCount = Post::query()->published()->count();
 
         return view('community.index', compact('posts', 'categories', 'popularTags', 'memberCount', 'publishedCount'));
     }
@@ -68,8 +67,7 @@ class CommunityController extends Controller
         $user->loadCount(['followers', 'following']);
         $posts = $user->posts()->with(['author', 'category', 'tags'])
             ->withCount(['comments' => fn ($query) => $query->where('status', 'visible'), 'reactions'])
-            ->where('status', 'published')
-            ->where(fn ($query) => $query->whereNull('published_at')->orWhere('published_at', '<=', now()))
+            ->published()
             ->latest('published_at')->paginate(10);
         $isFollowing = auth()->check() && auth()->id() !== $user->id ? auth()->user()->following()->whereKey($user->id)->exists() : false;
         $followers = $user->followers()->latest('user_follows.created_at')->take(8)->get();
@@ -89,7 +87,7 @@ class CommunityController extends Controller
         $categories = Category::query()
             ->where('is_active', true)
             ->withCount(['children'])
-            ->withCount(['posts' => fn ($query) => $query->where('status', 'published')])
+            ->withCount(['posts' => fn ($query) => $query->published()])
             ->orderBy('sort_order')->orderBy('name')->paginate(24);
         return view('community.categories', compact('categories'));
     }
@@ -99,8 +97,7 @@ class CommunityController extends Controller
         abort_unless($category->is_active, 404);
         $posts = Post::query()->with(['author', 'category', 'tags'])
             ->withCount(['comments' => fn ($query) => $query->where('status', 'visible'), 'reactions'])
-            ->where('status', 'published')->where('category_id', $category->id)
-            ->where(fn ($query) => $query->whereNull('published_at')->orWhere('published_at', '<=', now()))
+            ->published()->where('category_id', $category->id)
             ->latest('published_at')->paginate(12);
         return view('community.category', compact('category', 'posts'));
     }
@@ -108,8 +105,8 @@ class CommunityController extends Controller
     public function tags(): View
     {
         $tags = Tag::query()
-            ->withCount(['posts' => fn ($query) => $query->where('status', 'published')])
-            ->whereHas('posts', fn ($query) => $query->where('status', 'published'))
+            ->withCount(['posts' => fn ($query) => $query->published()])
+            ->whereHas('posts', fn ($query) => $query->published())
             ->orderByDesc('posts_count')->orderBy('name')->paginate(48);
         return view('community.tags', compact('tags'));
     }
@@ -118,15 +115,14 @@ class CommunityController extends Controller
     {
         $posts = $tag->posts()->with(['author', 'category', 'tags'])
             ->withCount(['comments' => fn ($query) => $query->where('status', 'visible'), 'reactions'])
-            ->where('status', 'published')
-            ->where(fn ($query) => $query->whereNull('published_at')->orWhere('published_at', '<=', now()))
+            ->published()
             ->latest('published_at')->paginate(12);
         return view('community.tag', compact('tag', 'posts'));
     }
 
     public function show(Post $post): View
     {
-        abort_unless($post->status === 'published' || (auth()->check() && (auth()->user()->hasRole('admin', 'editor') || auth()->id() === $post->user_id)), 404);
+        abort_unless($post->isPublished() || $post->canBeManagedBy(auth()->user()), 404);
 
         $post->increment('views_count');
         $post->load(['author', 'category', 'tags']);
@@ -142,18 +138,13 @@ class CommunityController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate([
-            'title' => ['required', 'string', 'max:180'],
-            'excerpt' => ['nullable', 'string', 'max:500'],
-            'body' => ['required', 'string', 'min:20', 'max:50000'],
-            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
-            'tags' => ['nullable', 'string', 'max:300'],
-        ]);
+        $data = $this->validatePost($request);
 
-        $baseSlug = Str::slug($data['title']) ?: 'gonderi';
+        $baseSlug = Str::substr(Str::slug($data['title']), 0, 200) ?: 'gonderi';
         $slug = $baseSlug;
         $suffix = 2;
-        while (Post::where('slug', $slug)->exists()) {
+        // "create" adresi yeni gönderi formuna ait.
+        while ($slug === 'create' || Post::where('slug', $slug)->exists()) {
             $slug = $baseSlug.'-'.$suffix++;
         }
 
@@ -168,23 +159,87 @@ class CommunityController extends Controller
             'published_at' => now(),
         ]);
 
-        $tagNames = collect(explode(',', $data['tags'] ?? ''))
-            ->map(fn (string $tag): string => trim($tag))
-            ->filter()
-            ->unique(fn (string $tag): string => mb_strtolower($tag))
-            ->take(8);
-
-        foreach ($tagNames as $name) {
-            $tag = Tag::firstOrCreate(['slug' => Str::slug($name)], ['name' => $name]);
-            $post->tags()->syncWithoutDetaching([$tag->id]);
-        }
+        $this->syncTags($post, $data['tags'] ?? '');
 
         return redirect()->route('posts.show', $post)->with('status', 'Gönderin yayımlandı.');
     }
 
+    public function edit(Request $request, Post $post): View
+    {
+        abort_unless($post->canBeManagedBy($request->user()), 403);
+
+        return view('community.edit', [
+            'post' => $post->load('tags'),
+            'categories' => Category::where('is_active', true)->orWhere('id', $post->category_id)->orderBy('sort_order')->get(),
+        ]);
+    }
+
+    public function update(Request $request, Post $post): RedirectResponse
+    {
+        abort_unless($post->canBeManagedBy($request->user()), 403);
+        $data = $this->validatePost($request, $post);
+
+        $changes = [
+            'title' => $data['title'],
+            'excerpt' => $data['excerpt'] ?? null,
+            'category_id' => $data['category_id'] ?? null,
+        ];
+        if (! $post->isHtml()) {
+            $changes['body'] = $data['body'];
+        }
+
+        $post->update($changes);
+        $this->syncTags($post, $data['tags'] ?? '');
+
+        return redirect()->route('posts.show', $post)->with('status', 'Gönderi güncellendi.');
+    }
+
+    public function destroy(Request $request, Post $post): RedirectResponse
+    {
+        abort_unless($post->canBeManagedBy($request->user()), 403);
+        $post->delete();
+
+        return redirect()->route('home')->with('status', 'Gönderi silindi.');
+    }
+
+    /** @return array<string, mixed> */
+    private function validatePost(Request $request, ?Post $post = null): array
+    {
+        return $request->validate([
+            'title' => ['required', 'string', 'max:180'],
+            'excerpt' => ['nullable', 'string', 'max:500'],
+            // Panelde biçimlendirilen içerik düz metin formundan değiştirilmez.
+            'body' => $post?->isHtml() ? ['exclude'] : ['required', 'string', 'min:20', 'max:50000'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+            'tags' => ['nullable', 'string', 'max:700', function (string $attribute, mixed $value, \Closure $fail): void {
+                foreach (explode(',', (string) $value) as $name) {
+                    if (mb_strlen(trim($name)) > 80) {
+                        $fail('Her etiket en fazla 80 karakter olabilir.');
+
+                        return;
+                    }
+                }
+            }],
+        ]);
+    }
+
+    private function syncTags(Post $post, string $input): void
+    {
+        $ids = collect(explode(',', $input))
+            ->map(fn (string $name): string => trim($name))
+            ->filter()
+            ->unique(fn (string $name): string => mb_strtolower($name))
+            ->take(8)
+            ->map(fn (string $name): ?int => Tag::findOrCreateByName($name)?->id)
+            ->filter()
+            ->unique();
+
+        $post->tags()->sync($ids->all());
+    }
+
     public function bookmarks(): View
     {
-        $bookmarks = auth()->user()->bookmarks()->with('post.author')->latest()->paginate(20);
+        $bookmarks = auth()->user()->bookmarks()->whereHas('post', fn ($query) => $query->published())->with('post.author')->latest()->paginate(20);
         return view('community.bookmarks', compact('bookmarks'));
     }
 
