@@ -29,7 +29,7 @@
 <body>
 <a class="atla" href="#icerik">İçeriğe atla</a>
 <header class="ust"><div class="ust-ic">
-    <a class="logo" href="{{ route('home') }}" aria-label="Kök Tengri ana sayfa">@include('partials.logo')kök tengri</a>
+    <div class="logolar"><a class="logo" href="{{ route('home') }}" aria-label="Kök Tengri ana sayfa">@include('partials.logo')kök tengri</a><a class="logo ografi-l" href="https://ografi.com" target="_blank" rel="noopener" aria-label="Ografi (yeni sekmede açılır)">@include('partials.ografi-logo')Ografi</a></div>
     <div class="ust-orta">@unless (request()->routeIs('home'))<a class="r6-header-back geri-d" href="{{ route('home') }}" data-geri aria-label="Geri"><x-simge name="chevron-left" /></a>@endunless</div>
     <div class="sagu">
         <button type="button" class="idug" data-ara aria-label="Ara"><x-simge name="search" /></button>
@@ -95,6 +95,15 @@
         @if ($popularTags->isNotEmpty())
             <section class="kutu"><h3>Etiketler<a href="{{ route('tags.index') }}">Tümü</a></h3><div class="cipler">@foreach ($popularTags as $item)<a href="{{ route('tags.show', $item) }}">#{{ $item->name }}<small>{{ $item->posts_count }}</small></a>@endforeach</div></section>
         @endif
+        <section class="kutu tanitim-k" aria-label="Reklam">
+            <small>Reklam</small>
+            <a href="https://ografi.com" target="_blank" rel="sponsored noopener">
+                <span class="logo">@include('partials.ografi-logo')Ografi</span>
+                <b>Bilgi, fikir ve topluluk platformu</b>
+                <p>Bilimden tarihe, teknolojiden geziye yeni yazılar keşfet.</p>
+                <span class="mavi tam">Ografi’yi ziyaret et</span>
+            </a>
+        </section>
     </aside>
     @endunless
 </div>
