@@ -43,10 +43,8 @@ class CommunityController extends Controller
 
         $posts = $query->paginate(12)->withQueryString();
         $activeCategory = $request->filled('category') ? Category::where('slug', $request->query('category'))->first() : null;
-        $memberCount = User::query()->count();
-        $publishedCount = Post::query()->published()->count();
 
-        return view('community.index', compact('posts', 'activeCategory', 'memberCount', 'publishedCount'));
+        return view('community.index', compact('posts', 'activeCategory'));
     }
 
     public function directory(Request $request): View

@@ -430,7 +430,6 @@ a.yorum-alan{padding:12px 18px;color:var(--muted)}
 textarea.uzun{min-height:280px}
 .rol-f{display:flex;gap:8px;flex:none}.rol-f .girdi{width:130px;height:34px;border-radius:34px;padding:0 12px;font-size:14px}.rol-f .girdi .ok{right:10px;top:9px;width:16px;height:16px}
 .sayfala .pasif{opacity:.45}.sayfala span.no{font:400 15px/22px var(--font);color:var(--muted)}
-.istatistik{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 14px}.istatistik b{display:block;font:500 20px/26px var(--font)}.istatistik span{font:400 13px/18px var(--font);color:var(--muted)}
 dialog.ara-p{width:min(560px,calc(100vw - 32px));margin:80px auto auto;padding:20px;border:0;border-radius:24px;background:var(--card);color:var(--ink)}dialog.ara-p::backdrop{background:rgba(0,0,0,.4);backdrop-filter:blur(6px)}dialog.ara-p .ara-k{margin:0}
 .alt-menu .av{width:28px;height:28px}
 .sol-alt a:hover{color:var(--accent)}

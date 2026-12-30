@@ -1,11 +1,4 @@
 @extends('layouts.app')
-@section('sag')
-<section class="kutu"><h3>Kök Tengri topluluğu</h3><p class="acik">Fikirler burada kök salar. Oku, yaz, tartış.</p>
-    <div class="istatistik"><div><b>{{ number_format($memberCount, 0, ',', '.') }}</b><span>Üye</span></div><div><b>{{ number_format($publishedCount, 0, ',', '.') }}</b><span>Gönderi</span></div></div>
-    @guest<a class="mavi tam" href="{{ route('register') }}">Ücretsiz katıl</a>@else<a class="mavi tam" href="{{ route('posts.create') }}"><x-simge name="pencil" />Yazı yaz</a>@endguest
-</section>
-@endsection
-
 @section('content')
 @php
     $popular = request('sort') === 'popular';
